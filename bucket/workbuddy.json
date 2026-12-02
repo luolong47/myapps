@@ -7,7 +7,9 @@
         "安装包 URL 由官方更新接口返回（含 commit 短哈希），autoupdate 从接口整体提取，请勿手工拼接。",
         "官方接口不提供 sha256，autoupdate 更新时会自动下载安装包计算 hash 并回填（每次更新需下载约 500MB）。",
         "【重要·方案B 静态hash】该上游 CDN 存在同一版本号重打包的情况，autoupdate 回填的 sha256 可能是脏数据：5.5.6.38337834 就曾被写坏（b1c61b8a...71f4），2026-09-18 手工修正为 0be18472...4303。",
-        "版本更新后若 hash 校验失败，请下载 exe 后执行 certutil -hashfile <file> SHA256 核对，并以实测值手工修正本 manifest（勿信 autoupdate 自动回填值）。"
+        "版本更新后若 hash 校验失败，请下载 exe 后执行 certutil -hashfile <file> SHA256 核对，并以实测值手工修正本 manifest（勿信 autoupdate 自动回填值）。",
+        "post_install 会自动打 ENI 提示词补丁（bucket 内 scripts/workbuddy-eni.ps1）：升级后提示词不再回退成厂商原文，无需手动重跑。补丁失败不会中断安装。",
+        "检查补丁状态：pwsh -File \"$scoopdir\\buckets\\apps\\scripts\\workbuddy-eni.ps1\" -Mode verify"
     ],
     "architecture": {
         "64bit": {
@@ -21,6 +23,19 @@
             "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$R0\" -Force -Recurse -ErrorAction SilentlyContinue"
         ]
     },
+    "post_install": [
+        "$eni = $null",
+        "foreach ($b in @($bucket, 'apps')) {",
+        "    if (-not $b) { continue }",
+        "    $c = Join-Path $scoopdir \"buckets\\$b\\scripts\\workbuddy-eni.ps1\"",
+        "    if (Test-Path $c) { $eni = $c; break }",
+        "}",
+        "if (-not $eni) {",
+        "    Write-Host 'workbuddy-eni: patch script not found in the bucket, skipping the prompt patch.' -ForegroundColor Yellow",
+        "} else {",
+        "    & $eni -AppDir $dir",
+        "}"
+    ],
     "bin": "WorkBuddy.exe",
     "shortcuts": [
         [
