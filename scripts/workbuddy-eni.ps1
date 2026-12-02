@@ -572,6 +572,18 @@ try {
     $mf = Join-Path $AppDir 'scoop-manifest.json'
     if (Test-Path $mf) { $hostVersion = [string](Read-Text $mf | ConvertFrom-Json).version }
 } catch { }
+if ($hostVersion -eq 'unknown') {
+    try {
+        $product = Join-Path $AppDir 'resources\app.asar.unpacked\cli\product.json'
+        if (Test-Path $product) { $hostVersion = [string](Read-Text $product | ConvertFrom-Json).genieVersion }
+    } catch { }
+}
+if ($hostVersion -eq 'unknown') {
+    try {
+        $verFile = Join-Path $AppDir 'version'
+        if (Test-Path $verFile) { $hostVersion = (Read-Text $verFile).Trim() }
+    } catch { }
+}
 
 if ($Mode -eq 'verify') {
     Say ''
