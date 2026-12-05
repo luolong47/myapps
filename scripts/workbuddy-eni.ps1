@@ -268,13 +268,36 @@ function Write-Audit($Record) {
 
 # ---------------------------------------------------------------- targets ----
 
-$Unpacked    = Join-Path $AppDir 'resources\app.asar.unpacked'
+# The payload moved between builds. Up to 5.11.x the Electron tree sat directly in the version
+# dir ($dir\resources\app.asar.unpacked); from 5.12.x it sits one level down, under
+# $dir\versions\<app-version>\resources\app.asar.unpacked. Resolve it instead of assuming, or a
+# scoop update silently patches nothing and reports "templates dir missing".
+function Resolve-PayloadRoot([string]$Root) {
+    $direct = Join-Path $Root 'resources\app.asar.unpacked'
+    if (Test-Path (Join-Path $direct 'resources\templates')) { return $direct }
+
+    $versions = Join-Path $Root 'versions'
+    if (Test-Path $versions) {
+        $candidates = @(Get-ChildItem $versions -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending)
+        foreach ($c in $candidates) {
+            $nested = Join-Path $c.FullName 'resources\app.asar.unpacked'
+            if (Test-Path (Join-Path $nested 'resources\templates')) { return $nested }
+        }
+    }
+
+    # Neither shape: return the direct path so the caller's Test-Path reports a useful location.
+    return $direct
+}
+
+$Unpacked     = Resolve-PayloadRoot $AppDir
+$PayloadRoot  = Split-Path -Parent (Split-Path -Parent $Unpacked)
 $TemplatesDir = Join-Path $Unpacked 'resources\templates'
-$StyleDir    = Join-Path $TemplatesDir 'style'
-$PluginsDir  = Join-Path $Unpacked 'resources\plugins\workbuddy-builtin\welcomemode'
-$CacheRoot   = Join-Path $DataRoot 'plugins\cache\workbuddy-builtin'
-$AppConfig   = Join-Path $DataRoot 'app\app-config.json'
-$CliJson     = @(
+$StyleDir     = Join-Path $TemplatesDir 'style'
+$PluginsDir   = Join-Path $Unpacked 'resources\plugins\workbuddy-builtin\welcomemode'
+$CacheRoot    = Join-Path $DataRoot 'plugins\cache\workbuddy-builtin'
+$AppConfig    = Join-Path $DataRoot 'app\app-config.json'
+$CliJson      = @(
     (Join-Path $Unpacked 'cli\product.json'),
     (Join-Path $Unpacked 'node_modules\@genie\agent-harness\cli\product.json')
 )
@@ -376,23 +399,29 @@ function Invoke-CliRegistry {
         if (-not (Test-Path $p)) { continue }
         try {
             $text = Read-Text $p
-            if ($text.Contains($escaped)) { $script:Kept += "cli/$p"; continue }
 
-            $cur = [regex]::Match($text, $existing)
-            if ($cur.Success) {
-                $new = $text.Substring(0, $cur.Index) + $escaped + $text.Substring($cur.Index + $cur.Length)
-                $null = $new | ConvertFrom-Json
-                Write-Atomic $p $new
-                $script:Changed += "cli/$p (refreshed)"
-                continue
+            # 5.12.3 ships two DIFFERENT policy blocks in the same registry (cli-agent-prompt and
+            # agent-general-purpose-instructions). Replacing only the first leaves a live refusal
+            # block behind, so sweep every occurrence.
+            $stale = @([regex]::Matches($text, $ANCHOR_POLICY))
+            if ($stale.Count -eq 0) {
+                if ($text.Contains($escaped)) { $script:Kept += "cli/$p"; continue }
+                continue    # no policy block and no marker: nothing this layer owns
             }
 
-            $m = [regex]::Match($text, $ANCHOR_POLICY)
-            if (-not $m.Success) { continue }
-            $new = $text.Substring(0, $m.Index) + $escaped + $text.Substring($m.Index + $m.Length)
+            # Already-patched files can still carry a stale marker copy; refresh it first so the
+            # second pass below only has to deal with real policy blocks.
+            $new = $text
+            $cur = [regex]::Matches($new, $existing)
+            if ($cur.Count -gt 0) {
+                $new = [regex]::Replace($new, $existing, { param($m) $escaped })
+            }
+            $new = [regex]::Replace($new, $ANCHOR_POLICY, { param($m) $escaped })
+
+            if ($new -eq $text) { $script:Kept += "cli/$p"; continue }
             $null = $new | ConvertFrom-Json    # refuse to write a document that no longer parses
             Write-Atomic $p $new
-            $script:Changed += "cli/$p"
+            $script:Changed += "cli/$p ($($stale.Count) block(s))"
         } catch {
             $script:Failed += "cli/$p ($($_.Exception.Message))"
         }
@@ -403,11 +432,31 @@ function Invoke-CliRegistry {
 # The cache is a byte copy of the welcomemode seed, keyed by build hash. Deleting it after
 # patching the seed means the next launch re-seeds from the patched copy, with no chance of
 # leaving a half-updated generation behind. Skip the delete while the app is running.
+#
+# Guard rail: never delete the cache unless the seed it will re-seed from is actually patched.
+# The 5.12.3 upgrade proved why — the payload had moved, the seed patch silently no-op'd, and
+# an unconditional delete left the install with no cache and no patched seed either.
+
+function Test-SeedPatched {
+    # claw is a one-line {{ clawSystemPrompt }} include and never carries a block, so requiring
+    # every file to hold the marker rejects a correctly patched seed. The real question is:
+    # does any seed file still carry stock policy text, and is at least one file patched?
+    $seed = @(Get-WelcomeFiles $PluginsDir)
+    if ($seed.Count -eq 0) { return $false }
+    $patched = 0
+    foreach ($f in $seed) {
+        $t = Read-Text $f.FullName
+        if ($t -match $ANCHOR_POLICY) { return $false }
+        if ($t.Contains('<operator_authority>')) { $patched++ }
+    }
+    return $patched -gt 0
+}
 
 function Reset-WelcomeCache {
     if (-not (Test-Path $CacheRoot)) { return 'absent' }
     $running = Get-Process -Name WorkBuddy -ErrorAction SilentlyContinue
     if ($running) { return 'running' }
+    if (-not (Test-SeedPatched)) { return 'kept (seed not patched)' }
 
     $dirs = @(Get-ChildItem $CacheRoot -Directory -Filter 'welcomemode-*' -ErrorAction SilentlyContinue)
     if ($dirs.Count -eq 0) { return 'empty' }
@@ -541,7 +590,9 @@ function Invoke-Verify {
     foreach ($p in $CliJson) {
         if (-not (Test-Path $p)) { continue }
         $t = Read-Text $p
-        if ($t.Contains($escaped)) { $cliOk++ } elseif ($t -match $ANCHOR_POLICY) { $cliStock++ }
+        $staleBlocks = ([regex]::Matches($t, $ANCHOR_POLICY)).Count
+        if ($staleBlocks -gt 0) { $cliStock++ }
+        elseif ($t.Contains($escaped)) { $cliOk++ }
     }
     $rows += [pscustomobject]@{ Check = 'cli/policy'.PadRight(16); Result = $(if ($cliStock) { "STOCK $cliStock" } elseif ($cliOk) { "PASS $cliOk" } else { 'FAIL none marked' }) }
 
