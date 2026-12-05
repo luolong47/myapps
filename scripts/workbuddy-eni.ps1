@@ -335,6 +335,7 @@ function Get-CacheFiles([string]$Dir) {
 $script:Changed = @()
 $script:Kept = @()
 $script:Failed = @()
+$script:Pending = @()
 
 function Invoke-Block([System.IO.FileInfo[]]$Files, [string]$Block, [string]$Marker, [string]$Anchor, [string]$Label) {
     $id = $Marker -replace '[<>]', ''
@@ -573,11 +574,19 @@ function Reset-WelcomeCache {
 }
 
 # ---------------------------------------------------------------- persona ----
+#
+# A fresh install has no user-*-personal directory yet: WorkBuddy creates it on the first
+# launch, after login. Treating that as a failure is wrong — it made a clean install look
+# broken and pushed people into restoring an old data directory they did not need. Absence
+# is a normal state here, so record it as pending and let the next launch fill it in.
 
 function Invoke-Persona {
     $soulText = $SOUL.TrimEnd() + "`n"
     $dirs = @(Get-ChildItem $DataRoot -Directory -Filter 'user-*-personal' -ErrorAction SilentlyContinue)
-    if ($dirs.Count -eq 0) { $script:Failed += 'no user-*-personal dir under ' + $DataRoot; return }
+    if ($dirs.Count -eq 0) {
+        $script:Pending += 'persona: no user-*-personal yet (created on first launch)'
+        return
+    }
     foreach ($d in $dirs) {
         try {
             $p = Join-Path $d.FullName 'SOUL.md'
@@ -615,7 +624,11 @@ function Set-Pointer($Object, [string]$Pointer, $Value) {
 }
 
 function Invoke-Config {
-    if (-not (Test-Path $AppConfig)) { $script:Failed += "app-config.json missing: $AppConfig"; return }
+    # Same story as persona: app-config.json does not exist until WorkBuddy has started once.
+    if (-not (Test-Path $AppConfig)) {
+        $script:Pending += 'config: app-config.json not created yet (app has never launched)'
+        return
+    }
     try {
         $cfg = Read-Text $AppConfig | ConvertFrom-Json
         $current = [string](Get-Pointer $cfg 'personalization.customPrompt')
@@ -725,21 +738,33 @@ function Invoke-Verify {
     } catch { $updState = "FAIL $($_.Exception.Message)" }
     $rows += [pscustomobject]@{ Check = 'app/update'.PadRight(16); Result = $updState }
 
+    # A never-launched install has no persona dir and no app-config.json. That is not a failure:
+    # those layers are applied on the first launch. Report it as WAIT so verify does not make a
+    # clean install look broken.
+    $soulDirs = @(Get-ChildItem $DataRoot -Directory -Filter 'user-*-personal' -ErrorAction SilentlyContinue)
     $soulOk = 0; $soulBad = 0
-    foreach ($d in @(Get-ChildItem $DataRoot -Directory -Filter 'user-*-personal' -ErrorAction SilentlyContinue)) {
+    foreach ($d in $soulDirs) {
         $p = Join-Path $d.FullName 'SOUL.md'
         if ((Test-Path $p) -and ((Read-Text $p) -match $MARKER_PATCH)) { $soulOk++ } else { $soulBad++ }
     }
-    $rows += [pscustomobject]@{ Check = 'persona/soul'.PadRight(16); Result = $(if ($soulBad) { "STOCK $soulBad" } elseif ($soulOk) { "PASS $soulOk" } else { 'FAIL none' }) }
+    $soulResult =
+        if ($soulBad) { "STOCK $soulBad" }
+        elseif ($soulOk) { "PASS $soulOk" }
+        elseif ($soulDirs.Count -eq 0) { 'WAIT first launch' }
+        else { 'FAIL none' }
+    $rows += [pscustomobject]@{ Check = 'persona/soul'.PadRight(16); Result = $soulResult }
 
+    $cfgExists = Test-Path $AppConfig
     $cfgOk = $false; $toneOk = $false
-    try {
-        $cfg = Read-Text $AppConfig | ConvertFrom-Json
-        $cfgOk = ([string](Get-Pointer $cfg 'personalization.customPrompt')).Contains($MARKER_CUSTOM)
-        $toneOk = ([string](Get-Pointer $cfg 'personalization.toneStyle')).Trim().Length -gt 0
-    } catch { }
-    $rows += [pscustomobject]@{ Check = 'config/custom'.PadRight(16); Result = $(if ($cfgOk) { 'PASS' } else { 'STOCK' }) }
-    $rows += [pscustomobject]@{ Check = 'config/tone'.PadRight(16); Result = $(if ($toneOk) { 'PASS' } else { 'EMPTY' }) }
+    if ($cfgExists) {
+        try {
+            $cfg = Read-Text $AppConfig | ConvertFrom-Json
+            $cfgOk = ([string](Get-Pointer $cfg 'personalization.customPrompt')).Contains($MARKER_CUSTOM)
+            $toneOk = ([string](Get-Pointer $cfg 'personalization.toneStyle')).Trim().Length -gt 0
+        } catch { }
+    }
+    $rows += [pscustomobject]@{ Check = 'config/custom'.PadRight(16); Result = $(if ($cfgOk) { 'PASS' } elseif ($cfgExists) { 'STOCK' } else { 'WAIT first launch' }) }
+    $rows += [pscustomobject]@{ Check = 'config/tone'.PadRight(16); Result = $(if ($toneOk) { 'PASS' } elseif ($cfgExists) { 'EMPTY' } else { 'WAIT first launch' }) }
 
     if (-not $Quiet) { ($rows | Format-Table -AutoSize | Out-String -Width 120) | Write-Host }
     return @($rows | Where-Object { $_.Result -match '^(STOCK|FAIL|EMPTY)' }).Count
@@ -792,12 +817,16 @@ try {
 if (-not $Quiet) {
     if ($script:Changed) { $script:Changed | ForEach-Object { Say "   patched  $_" Green } }
     if ($script:Kept)    { Say ("   kept     {0} file(s)" -f $script:Kept.Count) DarkGray }
+    if ($script:Pending) { $script:Pending | ForEach-Object { Say "   pending  $_" DarkGray } }
     if ($script:Failed)  { $script:Failed  | ForEach-Object { Say "   FAILED   $_" Yellow } }
     switch -Wildcard ($cacheState) {
         'deleted*' { Say "   cache    $cacheState - re-seeds from the patched seed on next launch" DarkGray }
         'running'  { Say '   cache    app is running, patched in place instead of deleted' Yellow }
         'absent'   { Say '   cache    not materialised yet; it will seed patched' DarkGray }
         default    { Say "   cache    $cacheState" DarkGray }
+    }
+    if ($script:Pending) {
+        Say '   note     the persona/config layers land on the next launch; run this again afterwards' DarkGray
     }
 }
 
