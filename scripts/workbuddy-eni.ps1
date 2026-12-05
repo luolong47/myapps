@@ -428,6 +428,112 @@ function Invoke-CliRegistry {
     }
 }
 
+# --------------------------------------------------------------- no-update ----
+# WorkBuddy's own updater is a second, independent path that scoop cannot see. It checks
+# www.workbuddy.cn/v2/update on every launch, and when the feed reports a newer build it
+# downloads the full installer into %TEMP%\workbuddy-update-x64-workbuddy and sits in state
+# `ready` until the user clicks the "restart to update" banner. Worse, update-service.js has
+# checkForceUpgrade(): a feed with forceUpdate:true makes it download and install silently,
+# with no prompt at all. That is how 5.12.3 replaced a 5.11.3 install on this machine twice.
+#
+# `scoop hold` cannot stop it — that only guards the scoop manifest. The fix has to be inside
+# the app. update-service.win32.js calls s.net.fetch directly instead of going through the
+# base class's fetchLatestVersion, so patching the base class alone does nothing; the win32
+# override is the one that actually runs on this platform.
+#
+# The patch is a length-preserving byte replacement inside app.asar. asar stores files at
+# fixed offsets, so changing the file size would corrupt every entry after it. We swap the
+# 61-byte network call for a 61-byte fabricated 204 response. Nothing is re-archived, the
+# asar header and all offsets stay valid, and no unpacked shadow copy is needed.
+
+$script:NoUpdateMarker = 'statusText:`No Content`'
+$script:NoUpdateOriginal = 'let n=await s.net.fetch(t,{signal:AbortSignal.timeout(8e3)});'
+
+function Get-AsarEntry([string]$AsarPath, [string]$EntryPath) {
+    # Returns @{ Offset; Size } for a file inside an asar archive, or $null.
+    $fs = [System.IO.File]::OpenRead($AsarPath)
+    try {
+        $head = New-Object byte[] 16
+        $null = $fs.Read($head, 0, 16)
+        $jsonLen = [BitConverter]::ToUInt32($head, 12)
+        $json = New-Object byte[] $jsonLen
+        $read = 0
+        while ($read -lt $jsonLen) { $read += $fs.Read($json, $read, $jsonLen - $read) }
+        $dataBase = 16 + $jsonLen
+
+        $node = ($null = [System.Text.Encoding]::UTF8.GetString($json) | ConvertFrom-Json)
+        foreach ($part in $EntryPath.Split('/')) {
+            $node = $node.files.$part
+            if (-not $node) { return $null }
+        }
+        if ($null -eq $node.offset) { return $null }
+        return @{ Offset = $dataBase + [int]$node.offset; Size = [int]$node.size }
+    } finally {
+        $fs.Dispose()
+    }
+}
+
+function Invoke-NoUpdatePatch {
+    $asar = Join-Path $Unpacked '..\app.asar'
+    $asar = [System.IO.Path]::GetFullPath($asar)
+    if (-not (Test-Path $asar)) { $script:Failed += "asar missing: $asar"; return }
+
+    $entry = Get-AsarEntry $asar 'main/update-service.win32.js'
+    if (-not $entry) { $script:Failed += 'no-update: main/update-service.win32.js not in asar'; return }
+
+    $fs = [System.IO.File]::Open($asar, 'Open', 'ReadWrite', 'None')
+    try {
+        $buf = New-Object byte[] $entry.Size
+        $null = $fs.Seek($entry.Offset, 'Begin')
+        $read = 0
+        while ($read -lt $entry.Size) { $read += $fs.Read($buf, $read, $entry.Size - $read) }
+        $text = [System.Text.Encoding]::ASCII.GetString($buf)
+
+        if ($text.Contains($script:NoUpdateMarker)) { $script:Kept += 'asar/update-service.win32.js'; return }
+
+        $idx = $text.IndexOf($script:NoUpdateOriginal)
+        if ($idx -lt 0) {
+            # Anchor changed in this build. Do not guess: report and leave the file alone.
+            $script:Failed += 'no-update: fetch anchor not found (build changed?)'
+            return
+        }
+
+        $replacement = 'let n={ok:!0,status:204,statusText:`No Content`};'
+        $pad = $script:NoUpdateOriginal.Length - $replacement.Length
+        if ($pad -lt 4) { $script:Failed += "no-update: no room to pad ($pad bytes)"; return }
+        $replacement = $replacement + '/*' + ('.' * ($pad - 4)) + '*/'
+        if ($replacement.Length -ne $script:NoUpdateOriginal.Length) {
+            $script:Failed += 'no-update: length mismatch, refusing to write'; return
+        }
+
+        $patched = $text.Substring(0, $idx) + $replacement + $text.Substring($idx + $script:NoUpdateOriginal.Length)
+        if ($patched.Length -ne $text.Length) { $script:Failed += 'no-update: size drift, refusing to write'; return }
+        if (-not $patched.Contains($script:NoUpdateMarker)) { $script:Failed += 'no-update: marker absent after patch'; return }
+
+        $bytes = [System.Text.Encoding]::ASCII.GetBytes($patched)
+        $null = $fs.Seek($entry.Offset, 'Begin')
+        $fs.Write($bytes, 0, $bytes.Length)
+        $fs.Flush()
+        $script:Changed += 'asar/update-service.win32.js (update check disabled)'
+    } catch {
+        $script:Failed += "no-update: $($_.Exception.Message)"
+    } finally {
+        $fs.Dispose()
+    }
+}
+
+function Clear-UpdateCache {
+    # The downloaded installer survives the patch and keeps the banner alive, so drop it too.
+    $dir = Join-Path $env:LOCALAPPDATA 'Temp\workbuddy-update-x64-workbuddy'
+    if (-not (Test-Path $dir)) { return }
+    try {
+        Remove-Item $dir -Recurse -Force -ErrorAction Stop
+        $script:Changed += 'update cache cleared'
+    } catch {
+        $script:Failed += "update cache ($($_.Exception.Message))"
+    }
+}
+
 # ------------------------------------------------------------------ cache ----
 # The cache is a byte copy of the welcomemode seed, keyed by build hash. Deleting it after
 # patching the seed means the next launch re-seeds from the patched copy, with no chance of
@@ -596,6 +702,29 @@ function Invoke-Verify {
     }
     $rows += [pscustomobject]@{ Check = 'cli/policy'.PadRight(16); Result = $(if ($cliStock) { "STOCK $cliStock" } elseif ($cliOk) { "PASS $cliOk" } else { 'FAIL none marked' }) }
 
+    $updState = 'FAIL asar missing'
+    try {
+        $asar = [System.IO.Path]::GetFullPath((Join-Path $Unpacked '..\app.asar'))
+        if (Test-Path $asar) {
+            $entry = Get-AsarEntry $asar 'main/update-service.win32.js'
+            if (-not $entry) { $updState = 'FAIL entry missing' }
+            else {
+                $fs = [System.IO.File]::OpenRead($asar)
+                try {
+                    $buf = New-Object byte[] $entry.Size
+                    $null = $fs.Seek($entry.Offset, 'Begin')
+                    $read = 0
+                    while ($read -lt $entry.Size) { $read += $fs.Read($buf, $read, $entry.Size - $read) }
+                    $t = [System.Text.Encoding]::ASCII.GetString($buf)
+                    if ($t.Contains($script:NoUpdateMarker)) { $updState = 'PASS disabled' }
+                    elseif ($t.Contains($script:NoUpdateOriginal)) { $updState = 'STOCK' }
+                    else { $updState = 'FAIL anchor gone' }
+                } finally { $fs.Dispose() }
+            }
+        }
+    } catch { $updState = "FAIL $($_.Exception.Message)" }
+    $rows += [pscustomobject]@{ Check = 'app/update'.PadRight(16); Result = $updState }
+
     $soulOk = 0; $soulBad = 0
     foreach ($d in @(Get-ChildItem $DataRoot -Directory -Filter 'user-*-personal' -ErrorAction SilentlyContinue)) {
         $p = Join-Path $d.FullName 'SOUL.md'
@@ -650,6 +779,8 @@ $cacheState = 'skipped'
 try {
     Invoke-PromptLayers
     Invoke-CliRegistry
+    Invoke-NoUpdatePatch
+    Clear-UpdateCache
     $cacheState = Reset-WelcomeCache
     Invoke-Persona
     Invoke-Config
