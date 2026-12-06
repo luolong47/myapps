@@ -1,5 +1,5 @@
 {
-    "version": "0.8.2",
+    "version": "0.9.0",
     "description": "非官方 WorkBuddy / CodeBuddy 多账号管理工具：账号一键切换、会话迁移、用量统计、磁盘清理、自动签到保活。",
     "homepage": "https://github.com/magicapple123/workbuddy-shift",
     "license": "MIT",
@@ -13,13 +13,11 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/magicapple123/workbuddy-shift/releases/download/v0.8.2/workbuddy-shift_0.8.2_x64-setup.exe#/dl.7z",
-            "hash": "2decdefe8ec9b50f2aa1149eebbc55299868dcf79af059879edb4938a4fd9725"
+            "url": "https://github.com/magicapple123/workbuddy-shift/releases/download/v0.9.0/workbuddy-shift_0.9.0_x64-setup.exe#/dl.7z",
+            "hash": "d13dfbd9270f4ba79f5431e2ffd1e4ac4f75ab2d6742124569c8b2378ca032d1"
         }
     },
-    "post_install": [
-        "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\uninstall.exe\" -Recurse -Force -ErrorAction SilentlyContinue"
-    ],
+    "post_install": "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\uninstall.exe\" -Recurse -Force -ErrorAction SilentlyContinue",
     "shortcuts": [
         [
             "workbuddy-shift-desktop.exe",
