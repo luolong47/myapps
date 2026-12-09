@@ -4,7 +4,7 @@
         "",
         "用户数据分两处：%APPDATA%\\thunder（Electron 的 Cookie/LocalStorage/IndexedDB）和 exe 上两级目录的 profiles\\（任务库、云盘索引、config.json）。profiles 这条坑最深——程序按「exe 的祖父目录」定位它，所以落在 scoop\\apps\\thunder\\profiles，而 scoop 卸载时会把这层当成旧版本目录删掉，登录就没了。本包把两处都改成指向 $persist_dir 的目录联结，升级/重装都不丢登录。"
     ],
-    "version": "25.1.50.1752",
+    "version": "25.1.60.1786",
     "description": "Thunder (迅雷) - download manager with BT / magnet / eD2k support and cloud drive",
     "homepage": "https://pc.xunlei.com/",
     "license": {
@@ -13,8 +13,8 @@
     },
     "architecture": {
         "64bit": {
-            "url": "https://down.sandai.net/thunder_pc/ThunderSetup25.1.50.1752xl.exe#/dl.7z",
-            "hash": "aa2ae0c49fa6aff352d91ce80c48831c5df2cb78d925e91dfb150fc6fc86277c"
+            "url": "https://down.sandai.net/thunder_pc/ThunderSetup25.1.60.1786xl.exe#/dl.7z",
+            "hash": "37f80340df2d8f8b44e12a2c3509063174c9ba28fc655d9fe8c53e6d6aaa1313"
         }
     },
     "installer": {
