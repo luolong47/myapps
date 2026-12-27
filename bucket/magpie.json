@@ -1,55 +1,55 @@
 {
-  "version": "0.13.0",
-  "description": "通用窗口超分/放大工具：用 Anime4K、FSR、CRT 等算法把低分辨率窗口或老游戏实时放大到全屏，WinUI 界面，支持多显示器。",
-  "homepage": "https://github.com/Blinue/Magpie",
-  "license": "GPL-3.0-or-later",
-  "notes": [
-    "只提供开始菜单快捷方式，不建命令行 shim：Magpie 用「当前工作目录」判定便携模式，从终端启动会把工作目录带偏、读到另一份配置。请始终从快捷方式启动（工作目录固定为安装目录）。",
-    "默认是非便携模式，配置在 %LOCALAPPDATA%\\Magpie\\config\\v5\\config.json（版本号随上游升级变化），scoop 升级不会动它。",
-    "要缩放需要管理员权限的窗口（任务管理器、带反作弊的游戏）时，Magpie 本身也必须以管理员身份启动，否则会被 UIPI 挡住。",
-    "已删除 Updater.exe：上游的自更新器会把文件写回安装目录，和 scoop 的版本目录冲突。升级请用 scoop update magpie。",
-    "config\\cache\\logs 三个目录已 persist 到 scoop\\persist\\magpie。想改成真正的便携（配置跟着 scoop 目录走）：把上面那个 config.json 复制到 persist\\magpie\\config\\config.json，下次从快捷方式启动即按便携模式读它；不做这步时这三个目录是空的，属正常现象。"
-  ],
-  "architecture": {
-    "64bit": {
-      "url": "https://github.com/Blinue/Magpie/releases/download/v0.13.0/Magpie-v0.13.0-x64.zip",
-      "hash": "a3f774dce9d2e050fb0934c362d51d8db459a2e79e6f937bdb86852312899a9e"
-    },
-    "arm64": {
-      "url": "https://github.com/Blinue/Magpie/releases/download/v0.13.0/Magpie-v0.13.0-ARM64.zip",
-      "hash": "3f1d4f8fade6da13402ac4ea739867d60f0dee50e4c4fa56aab508eab0109551"
-    }
-  },
-  "depends": "extras/vcredist",
-  "post_install": "Remove-Item \"$dir\\Updater.exe\" -Force -ErrorAction SilentlyContinue",
-  "shortcuts": [
-    [
-      "Magpie.exe",
-      "Magpie"
-    ]
-  ],
-  "persist": [
-    "config",
-    "cache",
-    "logs"
-  ],
-  "checkver": "github",
-  "autoupdate": {
+    "version": "0.13.1",
+    "description": "通用窗口超分/放大工具：用 Anime4K、FSR、CRT 等算法把低分辨率窗口或老游戏实时放大到全屏，WinUI 界面，支持多显示器。",
+    "homepage": "https://github.com/Blinue/Magpie",
+    "license": "GPL-3.0-or-later",
+    "notes": [
+        "只提供开始菜单快捷方式，不建命令行 shim：Magpie 用「当前工作目录」判定便携模式，从终端启动会把工作目录带偏、读到另一份配置。请始终从快捷方式启动（工作目录固定为安装目录）。",
+        "默认是非便携模式，配置在 %LOCALAPPDATA%\\Magpie\\config\\v5\\config.json（版本号随上游升级变化），scoop 升级不会动它。",
+        "要缩放需要管理员权限的窗口（任务管理器、带反作弊的游戏）时，Magpie 本身也必须以管理员身份启动，否则会被 UIPI 挡住。",
+        "已删除 Updater.exe：上游的自更新器会把文件写回安装目录，和 scoop 的版本目录冲突。升级请用 scoop update magpie。",
+        "config\\cache\\logs 三个目录已 persist 到 scoop\\persist\\magpie。想改成真正的便携（配置跟着 scoop 目录走）：把上面那个 config.json 复制到 persist\\magpie\\config\\config.json，下次从快捷方式启动即按便携模式读它；不做这步时这三个目录是空的，属正常现象。"
+    ],
     "architecture": {
-      "64bit": {
-        "url": "https://github.com/Blinue/Magpie/releases/download/v$version/Magpie-v$version-x64.zip",
-        "hash": {
-          "url": "https://api.github.com/repos/Blinue/Magpie/releases/tags/v$version",
-          "regex": "\"name\":\\s*\"Magpie-v$version-x64\\.zip\",[\\s\\S]*?\"digest\":\\s*\"sha256:([a-f0-9]{64})\""
+        "64bit": {
+            "url": "https://github.com/Blinue/Magpie/releases/download/v0.13.1/Magpie-v0.13.1-x64.zip",
+            "hash": "8a23bbaff3283e18624f946dd1c6b408cef69f0ab4a42efaf215d816eb89f838"
+        },
+        "arm64": {
+            "url": "https://github.com/Blinue/Magpie/releases/download/v0.13.1/Magpie-v0.13.1-ARM64.zip",
+            "hash": "9d67e929757f0970ccd6d53c22c35249ce40578781671c09d687945377c65d58"
         }
-      },
-      "arm64": {
-        "url": "https://github.com/Blinue/Magpie/releases/download/v$version/Magpie-v$version-ARM64.zip",
-        "hash": {
-          "url": "https://api.github.com/repos/Blinue/Magpie/releases/tags/v$version",
-          "regex": "\"name\":\\s*\"Magpie-v$version-ARM64\\.zip\",[\\s\\S]*?\"digest\":\\s*\"sha256:([a-f0-9]{64})\""
+    },
+    "depends": "extras/vcredist",
+    "post_install": "Remove-Item \"$dir\\Updater.exe\" -Force -ErrorAction SilentlyContinue",
+    "shortcuts": [
+        [
+            "Magpie.exe",
+            "Magpie"
+        ]
+    ],
+    "persist": [
+        "config",
+        "cache",
+        "logs"
+    ],
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Blinue/Magpie/releases/download/v$version/Magpie-v$version-x64.zip",
+                "hash": {
+                    "url": "https://api.github.com/repos/Blinue/Magpie/releases/tags/v$version",
+                    "regex": "\"name\":\\s*\"Magpie-v$version-x64\\.zip\",[\\s\\S]*?\"digest\":\\s*\"sha256:([a-f0-9]{64})\""
+                }
+            },
+            "arm64": {
+                "url": "https://github.com/Blinue/Magpie/releases/download/v$version/Magpie-v$version-ARM64.zip",
+                "hash": {
+                    "url": "https://api.github.com/repos/Blinue/Magpie/releases/tags/v$version",
+                    "regex": "\"name\":\\s*\"Magpie-v$version-ARM64\\.zip\",[\\s\\S]*?\"digest\":\\s*\"sha256:([a-f0-9]{64})\""
+                }
+            }
         }
-      }
     }
-  }
 }
