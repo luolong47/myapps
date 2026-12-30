@@ -1,6 +1,6 @@
 {
     "##": "Deva 官方 Windows portable zip（Deva-<ver>-portable.zip）根目录为 Deva/，主程序 Deva.exe。不用 setup.exe，避免 NSIS 写注册表卸载项和桌面图标。发布资产带 GitHub digest（sha256），autoupdate 从 release API 提取，不必整包下载算哈希。",
-    "version": "0.1.19",
+    "version": "0.1.20",
     "description": "Deva - 对话式 AI 助手，把 Agent 能力装进对话里",
     "homepage": "https://sqfcyily.github.io/deva/",
     "license": "MIT",
@@ -11,8 +11,8 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/sqfcyily/deva/releases/download/v0.1.19/Deva-0.1.19-portable.zip",
-            "hash": "6bc3004b6464ceccf21094a23befccb484bf435992b8da76d9489f9343b1a407",
+            "url": "https://github.com/sqfcyily/deva/releases/download/v0.1.20/Deva-0.1.20-portable.zip",
+            "hash": "33ba2c34bbc87861e3fba24b21fbd9bb539f57959c85d4bb693525d9d8450ac4",
             "extract_dir": "Deva"
         }
     },
