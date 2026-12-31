@@ -1,6 +1,6 @@
 {
     "##": "iCode (openJiuwen-ai/iCode) 官方离线包。Windows 包是单文件自解压 launcher（icode.exe），内含 Python 运行时与全部依赖，解压即用，不写注册表、不碰用户 PATH。注意不要跑 `icode install`：那是官方给裸机用的，会把 chrys.exe/icode.exe 复制进 %LOCALAPPDATA%\\chrys\\bin 并改写用户 PATH，绕开 scoop 管理。",
-    "version": "0.42.0",
+    "version": "0.43.0",
     "description": "Lightweight, extensible, fully offline agent/workflow platform with an intuitive TUI. Chrys code name.",
     "homepage": "https://github.com/openJiuwen-ai/iCode",
     "license": "Apache-2.0",
@@ -13,12 +13,12 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/openJiuwen-ai/iCode/releases/download/v0.42.0/icode-windows-x86_64-v0.42.0-offline.zip",
-            "hash": "7d044ed3f75daa9b55e6f6bc1d466beb496573ecc0b6b2360c372b3e3489212c"
+            "url": "https://github.com/openJiuwen-ai/iCode/releases/download/v0.43.0/icode-windows-x86_64-v0.43.0-offline.zip",
+            "hash": "bdb6da16d20f96b8898390f9ad2e8466b65fc1eb6e8ed30ab71f22e940770f03"
         },
         "arm64": {
-            "url": "https://github.com/openJiuwen-ai/iCode/releases/download/v0.42.0/icode-windows-aarch64-v0.42.0-offline.zip",
-            "hash": "6d919deaba08eb588f66c69263f6e51f7807a60ce2e8129eb84ff2839181bf2b"
+            "url": "https://github.com/openJiuwen-ai/iCode/releases/download/v0.43.0/icode-windows-aarch64-v0.43.0-offline.zip",
+            "hash": "9391bd4503c966207b86d572ec3fe65b8ab77ebd29c491249a21e363278cddb6"
         }
     },
     "bin": [
