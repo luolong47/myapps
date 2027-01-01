@@ -3,7 +3,6 @@
     "description": "EV录屏 - 免费高清无水印的屏幕录制软件，支持录制与直播",
     "homepage": "https://www.ieway.cn/evcapture.html",
     "license": "Freeware",
-    "notes": "本包用 innounp 解包官方 Inno Setup 安装器，不运行安装程序，因此不会写卸载项、桌面快捷方式或防火墙规则。updater.exe 会在安装后删除，请用 scoop update evcapture 升级。",
     "architecture": {
         "64bit": {
             "url": "https://ctpublic.ieway.cn/public/download/EVCapture_v5.6.0.exe",

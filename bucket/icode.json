@@ -4,13 +4,6 @@
     "description": "Lightweight, extensible, fully offline agent/workflow platform with an intuitive TUI. Chrys code name.",
     "homepage": "https://github.com/openJiuwen-ai/iCode",
     "license": "Apache-2.0",
-    "notes": [
-        "TUI 应用，建议在 Windows Terminal 里跑。首次启动按 F4 配置模型供应商，按 F8 看内置指南。",
-        "不要执行 'icode install'：它会把程序复制到 %LOCALAPPDATA%\\chrys\\bin 并改写用户 PATH，与 scoop 管理冲突。升级用 scoop update icode。",
-        "所有用户数据都在 %APPDATA%\\chrys（源码里 config_dir = data_dir），不在安装目录，scoop update/uninstall/cleanup 都碰不到：模型 profile 在 models\\*.yaml（API key 明文存于此）、会话在 sessions\\<id>\\session.json、设置与 F4 选项在 settings.yaml、日志在 logs\\。",
-        "只有 'icode uninstall --purge' 会删这些数据，正常卸载请用 scoop uninstall icode。",
-        "单文件自解压包，每次启动要解包运行时，冷启动几秒属正常。"
-    ],
     "architecture": {
         "64bit": {
             "url": "https://github.com/openJiuwen-ai/iCode/releases/download/v0.43.0/icode-windows-x86_64-v0.43.0-offline.zip",
