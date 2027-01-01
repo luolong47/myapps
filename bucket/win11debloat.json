@@ -1,0 +1,46 @@
+{
+    "##": "Win11Debloat 官方 release 的 Win11Debloat.zip，解压后顶层目录为 Win11Debloat-<version>；为免在清单里写死目录名，installer 脚本把内层文件统一提升到 $dir。Run.bat 会以 RunAs（UAC）启动 Win11Debloat.ps1，优先尝试 Windows Terminal。",
+    "version": "2026.12.28-r2",
+    "description": "Win11Debloat - 开源 Windows 10/11 精简与隐私优化脚本（关闭遥测、Copilot/Edge AI 功能、推荐内容与广告等，带中文 GUI 与 CLI）",
+    "homepage": "https://github.com/Raphire/Win11Debloat",
+    "license": "MIT",
+    "notes": [
+        "入口 win11debloat 或开始菜单快捷方式均调用 Run.bat：它会弹 UAC 提权，然后以管理员 PowerShell 运行 Win11Debloat.ps1（优先使用 Windows Terminal）。",
+        "运行日志写入 %LOCALAPPDATA%\\Win11Debloat\\Logs。",
+        "所有改动可由脚本自身的回滚/反选功能撤销；卸载本包只删除脚本文件，不会还原已应用的系统设置。"
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Raphire/Win11Debloat/releases/download/2026.12.28-r2/Win11Debloat.zip",
+            "hash": "6cac2552e22e577679bdd418e7cfef5bcff8f67d2422fc67f48e27cf1ee582fb"
+        }
+    },
+    "installer": {
+        "script": [
+            "Get-ChildItem \"$dir\" -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Win11Debloat.ps1') } | ForEach-Object { Get-ChildItem $_.FullName -Force | Move-Item -Destination \"$dir\" -Force; Remove-Item $_.FullName -Recurse -Force }"
+        ]
+    },
+    "bin": [
+        [
+            "Run.bat",
+            "win11debloat"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "Run.bat",
+            "Win11Debloat"
+        ]
+    ],
+    "checkver": {
+        "github": "https://api.github.com/repos/Raphire/Win11Debloat/releases/latest",
+        "regex": "^([\\w.-]+)$"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Raphire/Win11Debloat/releases/download/$version/Win11Debloat.zip"
+            }
+        }
+    }
+}
